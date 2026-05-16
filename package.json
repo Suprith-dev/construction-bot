@@ -1,0 +1,41 @@
+{
+  "name": "whatsapp-construction-bot",
+  "version": "1.0.0",
+  "description": "WhatsApp bot for construction progress tracking using Gemini + Groq",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "label": "node scripts/labelImages.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "construction",
+    "gemini",
+    "groq",
+    "twilio"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "agenda": "^5.0.0",
+    "axios": "^1.15.1",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.1",
+    "fast-csv": "^5.0.2",
+    "groq-sdk": "^0.8.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.2.0",
+    "mongoose": "^9.5.0",
+    "multer": "^2.1.1",
+    "node-cron": "^4.2.1",
+    "razorpay": "^2.9.4",
+    "twilio": "^5.4.0",
+    "winston": "^3.11.0",
+    "winston-daily-rotate-file": "^4.7.1",
+    "yargs": "^17.7.2"
+  }
+}
