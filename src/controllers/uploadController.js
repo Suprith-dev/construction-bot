@@ -73,32 +73,80 @@ async function handleUploadUpdate(req, res) {
       }
     }
 
-    // ── 5. Enqueue Async Job ──────────────────────────────
-    const { agenda } = require('../jobs/agenda');
-    const { JOB_NAME } = require('../jobs/imageAnalysis.job');
+    // ── 5. Duplicate Detection ────────────────────────────
+    const Analysis = require('../models/Analysis');
+    const existingAnalysis = await Analysis.findOne({ projectId, imageHash });
+    let reportMessage;
+    let reportData;
+    let isDuplicate = false;
 
-    await agenda.now(JOB_NAME, {
-      projectId,
-      mediaUrl: publicImageUrl, // Here we pass the local public URL since Twilio isn't involved
-      from: config.adminPhone || 'dashboard',
-      autoBaseUrl
-    });
+    if (existingAnalysis) {
+      logger.info(`[API] Duplicate image detected. Reusing analysis.`);
+      reportMessage = existingAnalysis.report;
+      reportData = { stage: existingAnalysis.stage, progress: existingAnalysis.progress };
+      isDuplicate = true;
+    } else {
+      // ── 6. Load Reference Image & History ────────────────
+      let referenceImageBuffer = null;
+      if (project.referenceImageUrl) {
+        try {
+          const fileName = path.basename(project.referenceImageUrl);
+          const refPath = path.join(process.cwd(), 'public', 'uploads', fileName);
+          if (fs.existsSync(refPath)) {
+            referenceImageBuffer = fs.readFileSync(refPath);
+          }
+        } catch (e) {
+          logger.warn(`Failed to load reference image: ${e.message}`);
+        }
+      }
 
-    logger.info(`[API] Upload job enqueued for project ${projectId}`);
+      const historyAnalysis = await Analysis.findOne({ projectId }).sort({ createdAt: -1 });
+      const history = historyAnalysis ? { project_stage: historyAnalysis.stage, progress: historyAnalysis.progress } : null;
 
-    // ── 6. Clean up temp upload file (Let the worker handle its own copy, or just use the public url)
-    // Actually, if we pass publicImageUrl to MediaService in the worker, it will try to download it via Axios.
-    // That's perfectly fine, it standardizes the pipeline.
-    // However, if we unlink it now, the worker might fail to download it.
-    // So we don't unlink it here.
+      // ── 7. Run AI Analysis ───────────────────────────────
+      logger.info(`[API] Running Gemini analysis synchronously...`);
+      const analysisResult = await analyzeImageBuffer(imageBuffer, mimeType, history, referenceImageBuffer);
 
-    // ── 7. Return immediate response ───────────────────────────
+      // ── 8. Compute & Format Report ────────────────────────
+      const { updateHistory } = require('../services/historyService');
+      reportData = computeProgress(analysisResult);
+      
+      const from = config.adminPhone || 'dashboard';
+      updateHistory(from, reportData);
+      
+      reportMessage = await formatMessage(reportData, projectName);
+
+      // ── 9. Store Report ───────────────────────────────────
+      await Analysis.create({
+        projectId,
+        imageHash,
+        stage: reportData.stage,
+        progress: reportData.progress,
+        report: reportMessage
+      });
+      logger.info(`[API] New analysis stored.`);
+    }
+
+    // ── 10. Broadcast to Active Clients ───────────────────
+    const from = config.adminPhone || 'dashboard';
+    const broadcastResult = await sendToProject(projectId, from, reportMessage, publicImageUrl);
+
+    // ── 11. Return detailed response ───────────────────────
     return res.status(200).json({
       success: true,
       projectId,
       projectName,
-      message: "Image uploaded successfully. Analysis is processing in the background.",
-      status: "processing"
+      message: "Image analyzed successfully.",
+      status: "completed",
+      isDuplicate,
+      stage: reportData.stage || "Analysis Pending",
+      progress: reportData.progress || 0,
+      report: reportMessage,
+      summary: reportData.description || "No summary available",
+      totalClients: broadcastResult.totalClients || 0,
+      sent: broadcastResult.sentCount || 0,
+      failed: broadcastResult.failedCount || 0,
+      imageUrl: publicImageUrl
     });
 
   } catch (err) {

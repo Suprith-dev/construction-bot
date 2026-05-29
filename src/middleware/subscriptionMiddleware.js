@@ -25,6 +25,7 @@ const checkUploadAccess = (req, res, next) => {
     logger.warn(`[Subscription] Blocked upload attempt by ${user.phone} - Access Expired`);
     return res.status(403).json({
       success: false,
+      error: 'FREE_TRIAL_EXPIRED',
       message: 'Free trial expired. Please purchase a subscription plan to continue using upload services.'
     });
   }
@@ -35,6 +36,7 @@ const checkUploadAccess = (req, res, next) => {
     logger.warn(`[Subscription] Blocked upload attempt by ${user.phone} - Trial End Date Passed`);
     return res.status(403).json({
       success: false,
+      error: 'FREE_TRIAL_EXPIRED',
       message: 'Free trial expired. Please purchase a subscription plan to continue using upload services.'
     });
   }
@@ -44,6 +46,7 @@ const checkUploadAccess = (req, res, next) => {
     logger.warn(`[Subscription] Blocked upload attempt by ${user.phone} - Subscription Expired`);
     return res.status(403).json({
       success: false,
+      error: 'SUBSCRIPTION_EXPIRED',
       message: 'Subscription expired. Please renew your plan to continue using upload services.'
     });
   }

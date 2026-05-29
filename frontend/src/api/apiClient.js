@@ -36,7 +36,7 @@ class ApiClient {
 
       if (!response.ok) {
         // Global error interceptor
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
           // Standardize session expiry event
           window.dispatchEvent(new CustomEvent('api:unauthorized'));
         }

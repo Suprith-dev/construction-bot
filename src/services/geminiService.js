@@ -9,14 +9,17 @@ const fs = require('fs');
 const config = require('../../config/env');
 const logger = require("../utils/logger");
 
-let activeModelName = "gemini-3-flash-preview";
+let activeModelName = "gemini-2.5-flash";
 let genAIInstance;
 
 /**
  * Initialize Gemini model with dynamic alias rotation (FIXED)
  */
 function getModel() {
-  if (!genAIInstance && config.gemini.apiKey) {
+  if (!config.gemini.apiKey) {
+    throw new Error('GEMINI_API_KEY is not set in environment variables');
+  }
+  if (!genAIInstance) {
     genAIInstance = new GoogleGenerativeAI(config.gemini.apiKey);
   }
   return genAIInstance.getGenerativeModel({

@@ -31,15 +31,18 @@ export default function Dashboard() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [trialInfo, setTrialInfo] = useState(null);
+
   useEffect(() => {
     fetchData();
   }, []);
 
   const fetchData = async () => {
     try {
-      const [statsData, projectsData] = await Promise.all([
+      const [statsData, projectsData, trialData] = await Promise.all([
         api.get('/api/dashboard-stats'),
-        api.get('/api/projects')
+        api.get('/api/projects'),
+        api.get('/api/user/trial-status').catch(() => ({ success: false }))
       ]);
 
       if (statsData.success) {
@@ -48,6 +51,9 @@ export default function Dashboard() {
       }
       if (projectsData.success) {
         setProjects(projectsData.projects);
+      }
+      if (trialData.success) {
+        setTrialInfo(trialData);
       }
     } catch (err) {
       console.error("Failed to fetch dashboard data", err);
@@ -66,6 +72,36 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+
+      {/* Trial Banner */}
+      {trialInfo && (
+        <div className={`p-4 rounded-xl border ${
+          trialInfo.isExpired 
+            ? 'bg-red-50 border-red-200 text-red-800' 
+            : trialInfo.daysRemaining <= 7 
+              ? 'bg-amber-50 border-amber-200 text-amber-800' 
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        } flex items-center justify-between`}>
+          <div className="flex items-center gap-3">
+            {trialInfo.isExpired ? <AlertCircle className="w-5 h-5 text-red-500" /> : <Clock className="w-5 h-5" />}
+            <div>
+              <p className="font-bold text-sm">
+                {trialInfo.isExpired ? '🚫 Free Trial Ended' : 'Free Trial Active'}
+              </p>
+              <p className="text-xs mt-0.5 opacity-90">
+                {trialInfo.isExpired 
+                  ? 'Your 30-day free trial has ended. Upgrade to continue.' 
+                  : `You have ${trialInfo.daysRemaining} days remaining on your free trial.`}
+              </p>
+            </div>
+          </div>
+          <Link to="/subscription">
+            <Button variant="primary" className={trialInfo.isExpired ? "bg-red-600 hover:bg-red-700" : ""}>
+              {trialInfo.isExpired ? 'Upgrade Now' : 'View Plans'}
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

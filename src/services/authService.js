@@ -33,9 +33,11 @@ const loginUser = async (phone, password, ipAddress, userAgent) => {
     err.statusCode = 403;
     throw err;
   }
-  if (user.role === 'client') {
-    const err = new Error('Clients do not have portal access');
-    err.statusCode = 403;
+  // Client access restriction removed per user request
+
+  if (!user.password) {
+    const err = new Error('Password not set for this account. Please use OTP to login or reset your password.');
+    err.statusCode = 401;
     throw err;
   }
 
@@ -82,11 +84,7 @@ const requestOTPForUser = async (phone) => {
     err.statusCode = 404;
     throw err;
   }
-  if (user.role === 'client') {
-    const err = new Error('Access denied');
-    err.statusCode = 403;
-    throw err;
-  }
+  // Client access restriction removed per user request
 
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   const expiry = new Date(Date.now() + 10 * 60 * 1000);

@@ -23,7 +23,7 @@ const config = {
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID,
     authToken: process.env.TWILIO_AUTH_TOKEN,
-    phoneNumber: process.env.TWILIO_PHONE_NUMBER
+    phoneNumber: process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_WHATSAPP_NUMBER
   },
   gemini: {
     apiKey: process.env.GEMINI_API_KEY
@@ -39,7 +39,8 @@ const config = {
 // We want to ensure the application immediately crashes on boot if a critical production secret is missing.
 const requiredProductionKeys = [
   { key: 'db.uri', value: config.db.uri },
-  { key: 'jwt.secret', value: config.jwt.secret }
+  { key: 'jwt.secret', value: config.jwt.secret },
+  { key: 'gemini.apiKey', value: config.gemini.apiKey }
 ];
 
 if (env === 'production') {

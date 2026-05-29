@@ -30,6 +30,8 @@ export default function UploadUpdate() {
   const [error, setError] = useState(null);
   const inputRef = useRef();
 
+  const [showTrialModal, setShowTrialModal] = useState(false);
+
   useEffect(() => {
     const fetchProjects = async () => {
       try {
@@ -89,7 +91,11 @@ export default function UploadUpdate() {
       setResult(data);
     } catch (err) {
       timers.forEach(clearTimeout);
-      setError(err.message);
+      if (err.raw?.error === 'FREE_TRIAL_EXPIRED' || err.error === 'FREE_TRIAL_EXPIRED') {
+        setShowTrialModal(true);
+      } else {
+        setError(err.message || err.error || 'Upload failed. Please try again.');
+      }
     } finally {
       setLoading(false);
       setLoadingMsg('');
@@ -99,28 +105,12 @@ export default function UploadUpdate() {
   const project = projects.find(p => p.id === selectedProject);
 
   const whatsappMessage = result
-    ? `🏗️ *${result.projectName} — Site Update*\n\nCurrent Stage: ${result.stage}\nEstimated Progress: ${result.progress}%\n\nDate: ${new Date().toLocaleDateString('en-IN')}`
+    ? `🏗️ *${result?.projectName || 'Project'} — Site Update*\n\nCurrent Stage: ${result?.stage || 'Analysis Pending'}\nEstimated Progress: ${result?.progress || '0'}%\n\nDate: ${new Date().toLocaleDateString('en-IN')}`
     : '';
 
-  if (user && user.uploadAccess === false) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
-        <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mb-6">
-          <AlertCircle className="w-10 h-10" />
-        </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Upload Access Restricted</h2>
-        <p className="text-gray-500 max-w-md mb-8">
-          Your free trial has expired. Please upgrade to a Premium plan to continue uploading site updates, broadcasting to clients, and using the AI generation tools.
-        </p>
-        <Button onClick={() => window.location.href = '/subscription'} className="bg-orange-500 hover:bg-orange-600 border-none">
-          View Subscription Plans
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className="grid lg:grid-cols-2 gap-6 items-start">
+    <>
+      <div className="grid lg:grid-cols-2 gap-6 items-start">
 
       {/* ───────── Left Panel ───────── */}
       <div className="space-y-4">
@@ -234,7 +224,7 @@ export default function UploadUpdate() {
               <p className="text-xs text-emerald-600 mt-0.5">
                 {result.status === 'processing' 
                   ? 'The AI is currently analyzing the image in the background. You will receive a WhatsApp notification once the broadcast is complete.'
-                  : `${result.sent} of ${result.totalClients} clients received the update via WhatsApp${result.failed > 0 ? ` · ${result.failed} failed` : ''}`
+                  : `${result?.sent || 0} of ${result?.totalClients || 0} clients received the update via WhatsApp${(result?.failed || 0) > 0 ? ` · ${result?.failed || 0} failed` : ''}`
                 }
               </p>
             </div>
@@ -281,14 +271,14 @@ export default function UploadUpdate() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs text-gray-400 mb-1">Current Stage</p>
-                  <span className={cn('text-sm font-bold px-2.5 py-1 rounded-lg', STAGE_COLORS[result.stage] || 'text-gray-700 bg-gray-100')}>
-                    {result.stage}
+                  <span className={cn('text-sm font-bold px-2.5 py-1 rounded-lg', STAGE_COLORS[result?.stage] || 'text-gray-700 bg-gray-100')}>
+                    {result?.stage || 'Unknown'}
                   </span>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-gray-400 mb-1">Progress</p>
                   <p className="text-2xl font-black text-gray-900">
-                    {result.progress}<span className="text-sm font-medium text-gray-400">%</span>
+                    {result?.progress || 0}<span className="text-sm font-medium text-gray-400">%</span>
                   </p>
                 </div>
               </div>
@@ -296,15 +286,15 @@ export default function UploadUpdate() {
               <div className="w-full bg-gray-100 rounded-full h-2.5">
                 <div
                   className="h-2.5 rounded-full bg-gradient-to-r from-orange-400 to-rose-500 transition-all duration-700"
-                  style={{ width: `${result.progress}%` }}
+                  style={{ width: `${result?.progress || 0}%` }}
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: 'Total', value: result.totalClients, color: 'text-gray-800' },
-                  { label: 'Delivered', value: result.sent, color: 'text-emerald-600' },
-                  { label: 'Failed', value: result.failed, color: result.failed > 0 ? 'text-red-500' : 'text-gray-400' },
+                  { label: 'Total', value: result?.totalClients || 0, color: 'text-gray-800' },
+                  { label: 'Delivered', value: result?.sent || 0, color: 'text-emerald-600' },
+                  { label: 'Failed', value: result?.failed || 0, color: (result?.failed || 0) > 0 ? 'text-red-500' : 'text-gray-400' },
                 ].map(stat => (
                   <div key={stat.label} className="bg-gray-50 rounded-xl p-3 text-center">
                     <p className={cn('text-xl font-bold', stat.color)}>{stat.value}</p>
@@ -313,7 +303,7 @@ export default function UploadUpdate() {
                 ))}
               </div>
 
-              {result.summary && (
+              {result?.summary && (
                 <div>
                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">AI Summary</p>
                   <p className="text-sm text-gray-700 leading-relaxed italic">"{result.summary}"</p>
@@ -330,7 +320,7 @@ export default function UploadUpdate() {
             <p className="text-sm font-bold text-gray-800">WhatsApp Message Preview</p>
             {result && (
               <span className="ml-auto text-xs text-gray-400 flex items-center gap-1">
-                <Users className="w-3 h-3" />{result.sent} delivered
+                <Users className="w-3 h-3" />{result?.sent || 0} delivered
               </span>
             )}
           </div>
@@ -338,7 +328,7 @@ export default function UploadUpdate() {
           {result ? (
             <div className="bg-[#e9fdd9] rounded-2xl rounded-tl-sm px-4 py-3 max-w-xs mx-auto shadow-sm border border-emerald-100">
               <pre className="text-xs text-gray-800 whitespace-pre-wrap font-sans leading-relaxed">
-                {result.report || whatsappMessage}
+                {result?.report || whatsappMessage}
               </pre>
               <p className="text-right text-[10px] text-gray-400 mt-1">
                 {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} ✓✓
@@ -352,5 +342,35 @@ export default function UploadUpdate() {
         </Card>
       </div>
     </div>
+
+    {/* Trial Expired Modal */}
+      {showTrialModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl relative animate-in fade-in zoom-in duration-200">
+            <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-5">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-bold text-center text-gray-900 mb-2">Free Trial Ended</h2>
+            <p className="text-center text-gray-500 mb-8 leading-relaxed">
+              Your 30-day free trial has expired. Upgrade your plan to continue uploading and analysing construction site photos.
+            </p>
+            <div className="space-y-3">
+              <button 
+                onClick={() => window.location.href = '/subscription'}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-xl transition-colors"
+              >
+                Go to Upgrade →
+              </button>
+              <button 
+                onClick={() => setShowTrialModal(false)} 
+                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-xl transition-colors"
+              >
+                Maybe Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

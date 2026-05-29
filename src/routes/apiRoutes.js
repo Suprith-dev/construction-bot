@@ -81,6 +81,29 @@ router.post('/payment/create-order', asyncHandler(createOrder));
 router.post('/payment/verify', asyncHandler(verifyPayment));
 router.get('/payment/history', asyncHandler(getPaymentHistory));
 
+// Trial Status
+router.get('/user/trial-status', asyncHandler(async (req, res) => {
+  const User = require('../models/User');
+  const user = await User.findById(req.user.id);
+  if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+
+  const now = new Date();
+  const trialEnd = user.trialEndDate ? new Date(user.trialEndDate) : null;
+  const isExpired = trialEnd ? now > trialEnd : false;
+  const daysRemaining = trialEnd ? Math.max(0, Math.ceil((trialEnd - now) / (1000 * 60 * 60 * 24))) : 0;
+
+  res.json({
+    success: true,
+    isTrialActive: user.subscriptionStatus === 'trialing' && !isExpired && user.uploadAccess !== false,
+    daysRemaining,
+    trialStartDate: user.trialStartDate,
+    trialEndDate: user.trialEndDate,
+    subscriptionPlan: user.subscriptionPlan,
+    subscriptionStatus: (user.subscriptionStatus === 'trialing' && isExpired) ? 'expired' : user.subscriptionStatus,
+    isExpired
+  });
+}));
+
 // Multer error handler
 router.use((err, req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
