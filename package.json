@@ -6,6 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "dev:debug": "NODE_ENV=development node --watch --inspect server.js",
+    "seed": "node scripts/seedData.js",
+    "migrate": "node scripts/migrateTrial.js",
+    "check-db": "node scripts/checkDB.js",
     "label": "node scripts/labelImages.js"
   },
   "keywords": [
@@ -25,8 +29,10 @@
     "cors": "^2.8.6",
     "dotenv": "^16.4.7",
     "express": "^4.21.1",
+    "express-rate-limit": "^7.1.5",
     "fast-csv": "^5.0.2",
     "groq-sdk": "^0.8.0",
+    "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.2.0",
     "mongoose": "^9.5.0",
@@ -36,6 +42,8 @@
     "twilio": "^5.4.0",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^4.7.1",
-    "yargs": "^17.7.2"
+    "xlsx": "^0.18.5",
+    "yargs": "^17.7.2",
+    "nodemailer": "^6.9.13"
   }
 }

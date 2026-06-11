@@ -23,7 +23,7 @@ async function purchaseSubscription(req, res) {
     }
 
     // --- MOCK PAYMENT PROCESSING ---
-    logger.subscriptions.info(`[Subscription] Processing mock payment for ${user.phone} for ${plan} plan.`);
+    logger.info(`[Subscription] Processing mock payment for ${user.phone} for ${plan} plan.`);
     const paymentSuccess = true; // Assume payment succeeds
 
     if (!paymentSuccess) {
@@ -46,7 +46,7 @@ async function purchaseSubscription(req, res) {
 
     await user.save();
 
-    logger.subscriptions.info(`[Subscription] ✅ Subscription activated for ${user.phone}. Plan: ${plan}, Expires: ${endDate.toDateString()}`);
+    logger.info(`[Subscription] ✅ Subscription activated for ${user.phone}. Plan: ${plan}, Expires: ${endDate.toDateString()}`);
 
     return res.status(200).json({
       success: true,
@@ -61,7 +61,7 @@ async function purchaseSubscription(req, res) {
     });
 
   } catch (err) {
-    logger.subscriptions.error(`[Subscription] Purchase failed: ${err.message}`);
+    logger.error(`[Subscription] Purchase failed: ${err.message}`);
     return res.status(500).json({ success: false, error: 'Internal server error processing subscription.' });
   }
 }
@@ -97,7 +97,7 @@ async function getSubscriptionStatus(req, res) {
       }
     });
   } catch (err) {
-    logger.subscriptions.error(`[Subscription] Status check failed: ${err.message}`);
+    logger.error(`[Subscription] Status check failed: ${err.message}`);
     return res.status(500).json({ success: false, error: 'Internal server error.' });
   }
 }
@@ -121,7 +121,7 @@ async function cancelSubscription(req, res) {
     
     await user.save();
 
-    logger.subscriptions?.info(`[Subscription] 🛑 Subscription cancelled for ${user.phone}`);
+    logger.info(`[Subscription] 🛑 Subscription cancelled for ${user.phone}`);
 
     return res.status(200).json({
       success: true,
@@ -134,7 +134,7 @@ async function cancelSubscription(req, res) {
     });
 
   } catch (err) {
-    logger.subscriptions?.error(`[Subscription] Cancel failed: ${err.message}`);
+    logger.error(`[Subscription] Cancel failed: ${err.message}`);
     return res.status(500).json({ success: false, error: 'Internal server error processing cancellation.' });
   }
 }

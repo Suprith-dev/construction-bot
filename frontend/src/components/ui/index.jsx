@@ -51,6 +51,7 @@ export function Button({ children, variant = 'primary', size = 'md', className, 
     secondary: 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:border-gray-300',
     ghost: 'text-gray-500 hover:bg-gray-100 hover:text-gray-700',
     danger: 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200',
+    destructive: 'bg-red-600 text-white hover:bg-red-700 shadow-sm hover:shadow-md shadow-red-100',
   };
   const sizes = {
     sm: 'px-3 py-1.5 text-xs',

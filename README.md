@@ -1,426 +1,211 @@
-# 🏗️ BuildTrack — Construction Progress Dashboard
+# 🏗️ BuildTrack — Enterprise AI Construction Progress Tracking Platform
 
-A full-stack construction site progress tracking platform combining WhatsApp bot automation with a modern web dashboard. Analyzes construction site images using AI and provides real-time progress updates to project stakeholders.
+BuildTrack is a production-ready, SaaS platform designed for construction builders and their clients. It automates site progress reporting by combining a WhatsApp chatbot (using Google Gemini and Groq LLaMA) with a modern React web dashboard. 
 
-**Backend**: Node.js + Express + MongoDB  
-**Frontend**: React + Vite + Tailwind CSS + React Router  
-**AI Services**: Google Gemini 1.5 (image analysis) + Groq LLaMA 3 (message formatting)  
-**Communication**: Twilio WhatsApp API
+---
 
-## Architecture
+## 🌟 Key Upgrades & Startup-Grade Features
+
+### 🔒 Enterprise Security
+- **Security Headers**: Powered by `helmet` to mitigate clickjacking, XSS, and MIME-sniffing.
+- **OTP Brute-Force Lockout**: User accounts lock verification attempts after 5 consecutive incorrect OTP inputs.
+- **Strict Rate Limiting**: Dedicated limits applied to auth, API, and webhook routes to prevent abuse/DDoS.
+- **Environments CORS**: Dynamically restricts web requests to defined origin hosts in production.
+
+### ⚡ Reliability & Performance
+- **Queue Throttling & Concurrent Limits**: Agenda job runners configured with controlled concurrency limit (3) and lock time guarantees (10 mins) to prevent task overlapping.
+- **Log Rotation**: Automatic Winston log file rotators limiting log archives to 50MB and 30-day retention to prevent disk exhaustion.
+- **Resilient Media Downloads**: Secure, authenticated binary downloads from Twilio Media servers using Twilio Basic Auth.
+- **Proxy Header Detection**: Auto-detects reverse proxies and load balancer headers (`x-forwarded-proto`, `x-forwarded-host`) to resolve correct client IPs.
+
+### 💼 Multi-Project & Multi-Builder Architecture
+- **Multi-Owner Access**: Projects support dedicated `ownerPhone` and `adminPhones` lists, enabling multi-user admin and builder management.
+- **Real-Time Webhook Processing**: Direct message commands (e.g., `JOIN`, `HELP`) processed with immediate receipt acknowledgments.
+
+---
+
+## 🏗️ Architecture Flow
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    BuildTrack Platform                      │
 ├─────────────────────────────────────────────────────────────┤
-│                                                              │
+│                                                             │
 │  WhatsApp Users          Web Dashboard (React)              │
 │         │                        │                          │
 │         └────────┬───────────────┘                          │
+│                  │ (Helmet, CORS, Rate Limiters)            │
+│         ┌────────▼──────────┐                               │
+│         │  Express Backend  │ ◄── [Agenda Queue Scheduler]  │
+│         │   + MongoDB       │                               │
+│         └────────┬──────────┘                               │
 │                  │                                          │
-│         ┌────────▼──────────┐                              │
-│         │  Express Backend  │                              │
-│         │   + MongoDB       │                              │
-│         └────────┬──────────┘                              │
-│                  │                                          │
-│         ┌────────┴──────────┐                              │
-│         │                   │                              │
-│    ┌────▼──────┐  ┌────────▼────┐                         │
-│    │  Gemini   │  │    Groq     │                         │
-│    │ (Analysis)│  │ (Formatting)│                         │
-│    └───────────┘  └─────────────┘                         │
-│                                                              │
+│         ┌────────┴──────────┐                               │
+│         │                   │                               │
+│    ┌────▼──────┐  ┌────────▼────┐                           │
+│    │  Gemini   │  │    Groq     │                           │
+│    │ (Vision)  │  │ (Formatting)│                           │
+│    └───────────┘  └─────────────┘                           │
+│                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## Tech Stack
+---
 
-| Layer        | Technology                      |
-| ------------ | ------------------------------- |
-| **Frontend** | React 19, Vite, TypeScript, Tailwind CSS, React Router |
-| **Backend**  | Node.js 20+, Express.js, MongoDB, Mongoose |
-| **WhatsApp** | Twilio API with Image Support   |
-| **AI**       | Google Gemini 1.5, Groq LLaMA 3 |
-| **Auth**     | JWT + Cookies, Role-based Access Control |
-| **Utilities**| Multer (file uploads), Node-cron (scheduling) |
+## 🛠️ Tech Stack
+
+- **Frontend**: React 19, Vite, Tailwind CSS, React Router 7
+- **Backend**: Node.js 20+, Express.js, MongoDB + Mongoose 8
+- **Background Jobs**: Agenda (MongoDB-backed queue), Node-Cron
+- **Messaging**: Twilio WhatsApp API
+- **AI Engine**: Google Gemini 1.5 (Computer Vision) + Groq LLaMA 3 (Language Formatting)
+- **Payment Gateway**: Razorpay (JWT + OTP verified)
 
 ---
 
-## Quick Start
+## 🚀 Quick Start
 
-### 1. Clone & Install Dependencies
+### 1. Prerequisites
+- Node.js >= 20
+- MongoDB running locally or a MongoDB Atlas URI
 
+### 2. Installation
 ```bash
-# Clone repository
+# Clone the repository
 git clone <repo-url>
 cd whatsapp-construction-bot
 
-# Install backend dependencies
+# Install backend packages
 npm install
 
-# Install frontend dependencies
+# Install frontend packages
 cd frontend
 npm install
 cd ..
 ```
 
-### 2. Configure Environment
-
+### 3. Setup Environment Variables
+Create a `.env` file in the root directory:
 ```bash
-# Create backend .env (root directory)
 cp .env.example .env
 ```
+Ensure all required variables in `.env` are filled out properly. See [Environment Reference](#environment-reference) below.
 
-**Required environment variables:**
-- `MONGODB_URI` — MongoDB connection string (local: `mongodb://localhost:27017/construction-bot`)
-- `TWILIO_ACCOUNT_SID` — From [Twilio Console](https://console.twilio.com)
-- `TWILIO_AUTH_TOKEN` — From Twilio Console
-- `TWILIO_WHATSAPP_NUMBER` — Your Twilio WhatsApp Sandbox number
-- `GOOGLE_GENERATIVE_AI_API_KEY` — From [Google AI Studio](https://aistudio.google.com/apikey)
-- `GROQ_API_KEY` — From [Groq Console](https://console.groq.com)
-- `JWT_SECRET` — Random string for token signing
-- `ADMIN_PHONE` — Your admin WhatsApp number (e.g., `+1234567890`)
-- `PORT` — Server port (default: 3000)
+### 4. Running the Development Server
+To launch both the Node.js Express backend and the Vite web dashboard in development mode:
 
-### 3. Set Up Twilio WhatsApp Sandbox
-
-1. Go to [Twilio Console → Messaging → Try it out → WhatsApp](https://console.twilio.com/us1/develop/sms/try-it-out/whatsapp-learn)
-2. Join the sandbox by texting the provided code to the number
-3. Set the **webhook URL** in sandbox settings:
-   - **WHEN A MESSAGE COMES IN**: `https://your-ngrok-url.ngrok.io/webhook`
-   - **Method**: POST
-
-### 4. Expose Localhost (Development)
-
+**Backend**:
 ```bash
-# In a separate terminal
-npx ngrok http 3000
+npm run dev
 ```
+Runs Express at `http://localhost:3000` (or configured port) and initializes the MongoDB connection.
 
-Copy the HTTPS URL and update your Twilio webhook configuration.
-
-### 5. Start the Application
-
-**Backend** (root directory):
-```bash
-npm start          # Production
-npm run dev        # Development with auto-reload
-```
-
-**Frontend** (in another terminal):
+**Frontend**:
 ```bash
 cd frontend
-npm run dev        # Vite dev server (http://localhost:5173)
+npm run dev
 ```
-
-The backend API runs on `http://localhost:3000`  
-The frontend dashboard runs on `http://localhost:5173`
-
-### 6. Test
-
-**WhatsApp Bot:**
-- Send a construction site photo to your Twilio sandbox number
-- Receive a structured progress analysis
-
-**Dashboard:**
-- Navigate to `http://localhost:5173`
-- Login with your credentials
-- View/manage projects, clients, and progress reports
+Runs Vite dev server at `http://localhost:5173`. Proxies `/api/*` and `/webhook` requests automatically to backend on port `3001` or custom port.
 
 ---
 
-## API Routes
+## 🖥️ Production Process Management (PM2)
+
+Manage the backend node process continuously in staging or production using PM2:
+
+```bash
+# Start backend in production mode using ecosystem profile
+pm2 start ecosystem.config.js --env production
+
+# View real-time log outputs
+pm2 logs buildtrack-backend
+
+# Stop/Restart process
+pm2 restart buildtrack-backend
+pm2 stop buildtrack-backend
+```
+
+---
+
+## 📋 Production Checklist
+
+Before launching BuildTrack to live traffic, complete this checklist:
+- [ ] **Secret Configuration**: Ensure `JWT_SECRET` is strong and randomized.
+- [ ] **Rate Limiting**: Configure `authLimiter` to 5-10 attempts per minute to block OTP brute-forcing.
+- [ ] **Reverse Proxy Config**: Ensure ngrok, Nginx, or Cloudflare headers are enabled so Express rates limit client IPs, not the proxy host.
+- [ ] **Winston Logging**: Confirm logs directory exists and is writable. Daily rotation should verify file limits under 50MB.
+- [ ] **Database Connection Options**: Use standard auto-reconnect configurations on Mongoose setup.
+- [ ] **Razorpay Keys**: Swap test credentials with live webhooks and keys.
+
+---
+
+## 🔌 API Route Catalog
 
 ### Authentication
-- `POST /api/auth/login` — User login
-- `POST /api/auth/logout` — User logout
-- `POST /api/auth/change-password` — Change password
+- `POST /api/auth/login` — Sign in and receive JWT token cookie.
+- `POST /api/auth/verify-otp` — Complete sign in using two-factor OTP.
+- `POST /api/auth/logout` — Revoke and clean active credentials session.
 
-### Projects
-- `GET /api/projects` — List all projects
-- `POST /api/projects` — Create project (builder only)
-- `GET /api/projects/:projectId` — Get project details
+### Dashboard & Metrics
+- `GET /api/dashboard/summary` — Standardized stats summary (projects count, active clients, and recent progress updates).
+- `GET /api/updates` — Paginated construction updates log with optional regex keyword `search` and `projectId` filtering.
+- `GET /health` — Diagnostics check returning DB connectivity status, system memory stats, and uptime logs.
 
-### Clients
-- `GET /api/clients?projectId=...` — List clients
-- `POST /api/clients` — Create client
-- `PUT /api/clients/:clientId` — Update client
-- `DELETE /api/clients/:clientId` — Delete client
-- `POST /api/clients/import` — Bulk import from CSV
+### Project Management
+- `GET /api/projects` — Fetch list of authorized active construction projects.
+- `POST /api/projects` — Instantiate a new construction project (Builder/Super Admin only).
+- `GET /api/projects/:projectId` — Fetch full details of a project by unique ID.
+- `GET /api/projects/:projectId/stats` — Metrics endpoint compiling specific client subscription states and progress tallies.
 
-### Updates (Progress Reports)
-- `POST /api/upload` — Submit construction image for analysis
-- `GET /api/reports` — Get analysis history
-- `GET /api/dashboard-stats` — Get project statistics
-
-### Webhooks
-- `POST /webhook` — Twilio WhatsApp message handler
-
-### Builders
-- `GET /api/builders` — List builders (admin only)
-- `POST /api/builders/invite` — Invite new builder
+### Client Management
+- `GET /api/clients` — Query clients associated with builder accounts.
+- `POST /api/clients` — Manually enroll a new construction client.
+- `PUT /api/clients/:id` — Edit client names, numbers, or project assignments.
+- `DELETE /api/clients/:id` — Soft-delete client and detach access hooks.
+- `POST /api/clients/bulk` — Upload CSV spreadsheet to batch-register multiple client accounts.
 
 ---
 
-## Example Response
+## 💬 WhatsApp Command Center
 
-### WhatsApp Bot Response
-
-When a construction site photo is sent:
-
-```
-🏗️ PROJECT UPDATE
-
-📊 Progress: 45%
-⚠️ Status: On Track
-
-🧱 Work Detected:
-✔️ Columns
-✔️ Beams
-✔️ Slab
-✔️ Reinforcement
-
-❌ Missing Work:
-- Formwork
-
-🔍 Risk Level: Low
-📈 Confidence: High
-```
-
-### Dashboard Features
-
-- **Project Management** — Create and manage multiple construction projects
-- **Client Management** — Add clients, track contacts, send updates
-- **Progress Tracking** — View AI-analyzed progress reports with confidence scores
-- **Analytics Dashboard** — Real-time project statistics and timelines
-- **User Management** — Role-based access (Super Admin, Builder, Client)
-- **Update History** — Complete audit log of all project updates
-- **Bulk Import** — CSV import for clients and project data
+Clients and Builders can directly interface with BuildTrack's Twilio number using the following commands:
+- **`JOIN [PROJECT_ID]`**: Register as a client to a specific project.
+- **`LEAVE [PROJECT_ID]`**: Opt-out of updates for a project.
+- **`HELP`**: Query instructions for using the bot interface.
+- **`STATUS`**: Request a short status message of the active project.
 
 ---
 
-## Database Models
-
-### User
-- `phone` (string, unique) — WhatsApp phone number
-- `role` (enum) — `super_admin`, `builder`, `client`
-- `projectId` (string) — Associated project
-- `status` (enum) — `active`, `suspended`, `expired`
-- `expiryDate` (date) — Account expiration (30 days default)
-- `lastLogin` (date) — Last login timestamp
-- `mustChangePassword` (boolean) — Force password change on next login
-
-### Project
-- `projectId` (string, unique) — Project identifier
-- `projectName` (string) — Display name
-- `builderPhone` (string) — Primary builder contact
-- `clients` (array) — Associated client phone numbers
-- `createdAt` (date) — Creation timestamp
-
-### Update
-- `projectId` (string) — Associated project
-- `imageUrl` (string) — Uploaded image URL
-- `analysisResult` (object) — Gemini analysis output
-- `progress` (number) — Calculated progress percentage
-- `riskLevel` (enum) — `low`, `medium`, `high`
-- `timestamp` (date) — When update was submitted
-
-### Analysis
-- `updateId` (ObjectId) — Associated update
-- `workDetected` (array) — Array of detected work items
-- `missingWork` (array) — Expected work not detected
-- `confidence` (number) — Analysis confidence score
-
-### Image
-- `updateId` (ObjectId) — Associated update
-- `filename` (string) — Stored filename
-- `mimetype` (string) — File MIME type
-- `size` (number) — File size in bytes
-
----
-
-## Project Structure
-
-```
-whatsapp-construction-bot/
-├── frontend/                    # React Vite Dashboard
-│   ├── src/
-│   │   ├── components/         # React components
-│   │   ├── pages/             # Page components
-│   │   ├── context/           # Context (Auth, etc.)
-│   │   ├── lib/               # Utilities
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── index.html
-│   ├── vite.config.js
-│   ├── tsconfig.json
-│   └── package.json
-├── src/
-│   ├── controllers/            # Request handlers
-│   ├── models/                # Mongoose schemas
-│   ├── routes/                # Express routes
-│   ├── middleware/            # Auth, logging, etc.
-│   ├── services/              # AI services (Gemini, Groq)
-│   ├── jobs/                  # Cron jobs (expiry check)
-│   └── utils/                 # Helpers (logger, Twilio, etc.)
-├── config/
-│   └── constants.js           # App constants
-├── public/uploads/            # Uploaded images
-├── scripts/
-│   ├── seedData.js           # Database seeding
-│   ├── labelImages.js        # Image labeling utility
-│   └── add_credentials.js    # Credential management
-├── server.js                  # App entry point
-├── package.json
-└── README.md
-```
-
----
-
-## Key Features
-
-✅ **Dual Interface** — WhatsApp bot + web dashboard  
-✅ **AI Image Analysis** — Google Gemini 1.5 computer vision  
-✅ **Real-time Updates** — Instant progress notifications via Twilio  
-✅ **Role-based Access** — Admins, builders, clients with permissions  
-✅ **Database Persistence** — MongoDB with Mongoose ODM  
-✅ **Auto Expiry** — Scheduled user account expiration (configurable)  
-✅ **Bulk Operations** — CSV import for clients and projects  
-✅ **Secure Auth** — JWT tokens with password hashing  
-✅ **Production Ready** — Error handling, logging, CORS, graceful shutdown  
-
----
-
-## Environment Variables Reference
+## 💾 Environment Reference
 
 ```env
-# Server
+# Server Configuration
 PORT=3000
 NODE_ENV=production
+PUBLIC_URL=https://remodeler-vaseline-goon.ngrok-free.dev
 
-# Database
+# Database Configuration
 MONGODB_URI=mongodb://localhost:27017/construction-bot
 
-# Twilio
-TWILIO_ACCOUNT_SID=your_account_sid
-TWILIO_AUTH_TOKEN=your_auth_token
-TWILIO_WHATSAPP_NUMBER=+1234567890
+# Twilio Credentials
+TWILIO_ACCOUNT_SID=ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_PHONE_NUMBER=whatsapp:+14155238886
 
-# AI Services
-GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_key
-GROQ_API_KEY=your_groq_key
+# Generative AI APIs
+GEMINI_API_KEY=AIzaSyD-XXXXXXXXXXXXXXXXXXXXXXXXXXXX
+GROQ_API_KEY=gsk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
-# Security
-JWT_SECRET=your_random_secret_key
-ADMIN_PHONE=+1234567890
-
-# Optional
-LOG_LEVEL=info
+# Security Settings
+JWT_SECRET=your_jwt_signing_secret
+ADMIN_PHONE=+918096886110
 ```
 
 ---
 
-## Development Commands
+## 🛠️ Dev / Slash Commands Recommendations
 
-```bash
-# Backend
-npm start              # Production server
-npm run dev           # Dev with auto-reload
-
-# Frontend
-cd frontend
-npm run dev           # Vite dev server
-npm run build         # Production build
-npm run preview       # Preview production build
-
-# Utilities
-npm run label         # Run image labeling script
-```
-
----
-
-## Testing
-
-### WhatsApp Bot Testing
-
-**Send an image via WhatsApp:**
-1. Start the dev server: `npm run dev`
-2. Expose with ngrok: `npx ngrok http 3000`
-3. Update Twilio webhook URL with ngrok URL
-4. Send a construction site image to your Twilio sandbox number
-5. Receive AI-analyzed progress report
-
-### API Testing with cURL
-
-```bash
-# Health check
-curl http://localhost:3000/health
-
-# Login
-curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"phone":"+1234567890","password":"password"}'
-
-# Get projects (requires valid JWT)
-curl http://localhost:3000/api/projects \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN"
-
-# Upload construction image
-curl -X POST http://localhost:3000/api/upload \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-  -F "image=@/path/to/image.jpg" \
-  -F "projectId=PROJECT_ID"
-```
-
----
-
-## Edge Cases Handled
-
-| Scenario              | Response                                    |
-| --------------------- | ------------------------------------------- |
-| No image sent         | "Please send a construction site image 📸"  |
-| Invalid file type     | "Unsupported file type. Send JPG/PNG."      |
-| Blurry / unclear      | "Unable to confidently analyze the image"   |
-| Gemini timeout        | Fallback message                            |
-| Unauthorized access   | 401 Unauthorized                            |
-| User expired          | Account access denied                       |
-| Database error        | 500 Internal Server Error (logged)          |
-
----
-
-## Troubleshooting
-
-### Backend won't connect to MongoDB
-```bash
-# Check MongoDB is running
-mongod --version
-
-# Update MONGODB_URI in .env
-MONGODB_URI=mongodb://localhost:27017/construction-bot
-```
-
-### Twilio webhook not receiving messages
-- Verify ngrok is running and URL is updated in Twilio Console
-- Check firewall/proxy settings aren't blocking ngrok
-- Ensure `POST /webhook` endpoint is accessible
-
-### Frontend API calls failing
-- Verify backend is running on correct port (3000)
-- Check CORS origin is allowed in server.js
-- Ensure JWT token is sent in Authorization header
-
-### Images not analyzing
-- Verify `GOOGLE_GENERATIVE_AI_API_KEY` is valid
-- Check image file size (max 25MB)
-- Ensure image is clear construction site photo
-- Check Gemini API quota
-
----
-
-## License
-
-MIT
-
----
-#   c o n s t r u c t i o n - b o t  
- 
+To ensure your goals are completed successfully and robustly, you can use these custom commands:
+- Use **`/goal`** when triggering long-running test suites or database migration tasks.
+- Use **`/schedule`** to automate health diagnostic checks or log checks on a cron expression.
+- Use **`/grill-me`** when align-checking architectures or design decisions.

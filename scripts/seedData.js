@@ -21,30 +21,47 @@ async function seed() {
       projectId,
       projectName: 'Skyline Residency',
       builderPhone: 'whatsapp:+918096886110', // REPLACE with your builder phone
+      ownerPhone: 'whatsapp:+918096886110',
       clients: ['whatsapp:+1234567890', 'whatsapp:+0987654321'] // REPLACE with client phones
     });
 
     // Create Builder
     await User.create({
+      name: 'Default Builder',
       phone: 'whatsapp:+918096886110', // REPLACE with your builder phone
-      role: 'builder',
+      role: 'BUILDER',
       projectId,
+      status: 'active',
+      subscriptionStatus: 'active'
+    });
+
+    // Create Active Builder User
+    await User.create({
+      name: "Builder User",
+      phone: 'whatsapp:+919849446590',
+      role: 'BUILDER',
+      projectId,
+      status: 'active',
       subscriptionStatus: 'active'
     });
 
     // Create Active Client
     await User.create({
-      phone: 'whatsapp:+1234567890', // REPLACE with a test client phone
-      role: 'client',
+      name: 'Active Client User',
+      phone: 'whatsapp:+1234567890',
+      role: 'CLIENT',
       projectId,
+      status: 'active',
       subscriptionStatus: 'active'
     });
 
     // Create Expired Client
     await User.create({
+      name: 'Expired Client User',
       phone: 'whatsapp:+0987654321', // REPLACE with another test client phone
-      role: 'client',
+      role: 'CLIENT',
       projectId,
+      status: 'active',
       subscriptionStatus: 'expired'
     });
 

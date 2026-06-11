@@ -10,12 +10,21 @@ const projectSchema = new mongoose.Schema({
   description: { type: String, default: '' },
   referenceImageUrl: { type: String }, // Relative path to reference image
   builderPhone: { type: String, required: true },
-  status: { type: String, enum: ['active', 'completed', 'paused'], default: 'active' },
+  ownerPhone: { type: String, required: true },  // whatsapp:+91XXXXXXXXXX of builder who created it
+  adminPhones: [{ type: String }],               // additional admins
+  builders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  status: {
+    type: String,
+    enum: ['ACTIVE', 'ARCHIVED'],
+    default: 'ACTIVE'
+  },
+  archivedAt: Date,
+  archivedBy: String,
   clients: [{ type: String }], // Array of phone numbers
   isDeleted: { type: Boolean, default: false }
 }, { timestamps: true });
 
 // ── Indexes ─────────────────────────────────────────────
-projectSchema.index({ projectId: 1 });
+// projectId index is created automatically by unique: true — do NOT add it again
 
 module.exports = mongoose.model('Project', projectSchema);

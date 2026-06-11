@@ -4,20 +4,23 @@ const config = require('../../config/env');
 
 const MONGODB_URI = config.db.uri;
 
+const MONGO_OPTIONS = {
+  serverSelectionTimeoutMS: 30000,   // 30s — enough time for Atlas cold start
+  socketTimeoutMS: 75000,            // 75s socket idle timeout
+  heartbeatFrequencyMS: 10000,       // ping Atlas every 10s to keep connection alive
+  maxPoolSize: 10,                   // connection pool
+  retryWrites: true,
+  retryReads: true,
+};
+
 const connectDB = async () => {
   try {
-    // Connection options for production-safe Mongoose connection
-    const options = {
-      serverSelectionTimeoutMS: 5000, // Keep trying to send operations for 5 seconds
-      socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
-    };
-
     mongoose.connection.on('connected', () => {
       logger.info('✅ MongoDB connected successfully');
     });
 
     mongoose.connection.on('error', (err) => {
-      logger.error('❌ MongoDB connection error:', err);
+      logger.error('❌ MongoDB connection error:', err.message);
     });
 
     mongoose.connection.on('disconnected', () => {
@@ -28,14 +31,19 @@ const connectDB = async () => {
       logger.info('[Database] 🔄 MongoDB reconnected');
     });
 
-    // Handle application termination
     process.on('SIGINT', async () => {
       await mongoose.connection.close();
       logger.info('[Database] 🛑 MongoDB connection closed due to app termination');
       process.exit(0);
     });
 
-    await mongoose.connect(MONGODB_URI, options);
+    // Fix deprecated `new: true` option globally — use returnDocument: 'after' as default
+    mongoose.set('returnDocument', 'after');
+
+    // Suppress strictQuery deprecation warning
+    mongoose.set('strictQuery', false);
+
+    await mongoose.connect(MONGODB_URI, MONGO_OPTIONS);
 
   } catch (error) {
     logger.error(`[Database] ❌ Connection Error: ${error.message}`);

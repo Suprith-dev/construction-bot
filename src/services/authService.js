@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const LoginHistory = require('../models/LoginHistory');
-const { sendReply } = require('../utils/twilioHelper');
+const { sendMessage } = require('./whatsappService');
 const config = require('../../config/env');
 
 const JWT_SECRET = config.jwt.secret;
@@ -21,10 +21,16 @@ const findUser = async (phone) => {
   return user;
 };
 
-const loginUser = async (phone, password, ipAddress, userAgent) => {
-  const user = await findUser(phone);
+const loginUser = async (identifier, password, ipAddress, userAgent) => {
+  let user;
+  if (identifier && identifier.includes('@')) {
+    user = await User.findOne({ email: identifier.toLowerCase().trim() });
+  } else {
+    user = await findUser(identifier);
+  }
+
   if (!user) {
-    const err = new Error('Invalid phone number or password');
+    const err = new Error('Invalid email, phone number or password');
     err.statusCode = 401;
     throw err;
   }
@@ -94,7 +100,7 @@ const requestOTPForUser = async (phone) => {
   await user.save();
 
   const message = `🔐 *Construction Bot Security*\n\nYour recovery code is: *${otp}*\n\nThis code expires in 10 minutes. Do not share it with anyone.`;
-  await sendReply(user.phone, message);
+  await sendMessage(user.phone, message);
 
   return user;
 };
@@ -102,6 +108,19 @@ const requestOTPForUser = async (phone) => {
 const verifyOTPForUser = async (phone, otp) => {
   const user = await findUser(phone);
   if (!user || user.otpCode !== otp || new Date() > user.otpExpiry) {
+    if (user) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      if (user.otpAttempts >= 5) {
+        user.otpCode = undefined;
+        user.otpExpiry = undefined;
+        user.otpAttempts = 0;
+        await user.save();
+        const err = new Error('Too many failed attempts. OTP invalidated. Please request a new one.');
+        err.statusCode = 429;
+        throw err;
+      }
+      await user.save();
+    }
     const err = new Error('Invalid or expired OTP');
     err.statusCode = 400;
     throw err;
@@ -111,6 +130,7 @@ const verifyOTPForUser = async (phone, otp) => {
 
   user.otpCode = undefined;
   user.otpExpiry = undefined;
+  user.otpAttempts = 0;
   await user.save();
 
   return resetToken;

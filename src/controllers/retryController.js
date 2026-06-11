@@ -1,5 +1,5 @@
 const RetryQueue = require('../models/RetryQueue');
-const asyncHandler = require('../utils/asyncHandler');
+const asyncHandler = require('../middleware/asyncHandler');
 
 /**
  * Get all retry queue items

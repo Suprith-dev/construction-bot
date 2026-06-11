@@ -7,14 +7,16 @@ const multer = require('multer');
 const path = require('path');
 const router = express.Router();
 const { handleUploadUpdate } = require('../controllers/uploadController');
-const { createProject, getProjects, getProjectById } = require('../controllers/projectController');
-const { getClients, createClient, importClients, updateClient, deleteClient, sendTestMessage } = require('../controllers/clientController');
+const { createProject, getProjects, getProjectById, getProjectStats, archiveProject, restoreProject, deleteProject } = require('../controllers/projectController');
+const { getClients, createClient, importClients, updateClient, deleteClient, sendTestMessage, restoreClient, resendClientInvite } = require('../controllers/clientController');
 const { getReports, getDashboardStats, syncUpdateStatus } = require('../controllers/reportController');
+const { getWeeklyReports, downloadWeeklyReport } = require('../controllers/weeklyReportController');
 const { getRetryQueue, triggerRetry } = require('../controllers/retryController');
 const { createOrder, verifyPayment, getPaymentHistory } = require('../controllers/paymentController');
-const { verifyToken } = require('../middleware/authMiddleware');
+const { verifyToken, requireRole } = require('../middleware/authMiddleware');
 const { checkUploadAccess } = require('../middleware/subscriptionMiddleware');
-const asyncHandler = require('../utils/asyncHandler');
+const asyncHandler = require('../middleware/asyncHandler');
+const { getDashboardSummary, getUpdates } = require('../controllers/dashboardController');
 
 // ── Multer config: store uploads temporarily ────────────────
 const storage = multer.diskStorage({
@@ -52,34 +54,44 @@ const csvUpload = multer({
 router.use(verifyToken);
 
 // Upload construction progress update (requires 'image' field)
-router.post('/upload-update', upload.single('image'), checkUploadAccess, asyncHandler(handleUploadUpdate));
+router.post('/upload-update', requireRole(['BUILDER', 'SUPER_ADMIN']), upload.single('image'), checkUploadAccess, asyncHandler(handleUploadUpdate));
 
 // Projects
-router.get('/projects/:projectId', asyncHandler(getProjectById));
-router.get('/projects', asyncHandler(getProjects));
-router.post('/projects', upload.single('referenceImage'), asyncHandler(createProject));
+router.get('/projects/:projectId/stats', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getProjectStats));
+router.get('/projects/:projectId', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getProjectById));
+router.get('/projects', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(getProjects));
+router.post('/projects', requireRole(['SUPER_ADMIN']), upload.single('referenceImage'), asyncHandler(createProject));
+router.patch('/projects/:projectId/archive', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(archiveProject));
+router.patch('/projects/:projectId/restore', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(restoreProject));
+router.delete('/projects/:projectId', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(deleteProject));
 
 // Clients
-router.get('/clients', asyncHandler(getClients));
-router.post('/clients', express.json(), asyncHandler(createClient));
-router.put('/clients/:id', express.json(), asyncHandler(updateClient));
-router.delete('/clients/:id', asyncHandler(deleteClient));
-router.post('/clients/:id/test-message', express.json(), asyncHandler(sendTestMessage));
-router.post('/clients/bulk', csvUpload.single('file'), asyncHandler(importClients));
+router.get('/clients', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(getClients));
+router.post('/clients', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(createClient));
+router.post('/clients/:id/restore', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(restoreClient));
+router.post('/clients/:id/resend-invite', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(resendClientInvite));
+router.put('/clients/:id', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(updateClient));
+router.delete('/clients/:id', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(deleteClient));
+router.post('/clients/:id/test-message', requireRole(['BUILDER', 'SUPER_ADMIN']), express.json(), asyncHandler(sendTestMessage));
+router.post('/clients/bulk', requireRole(['BUILDER', 'SUPER_ADMIN']), csvUpload.single('file'), asyncHandler(importClients));
 
 // Reports & Dashboard
-router.get('/reports', asyncHandler(getReports));
-router.get('/updates/:id/sync', asyncHandler(syncUpdateStatus));
-router.get('/dashboard-stats', asyncHandler(getDashboardStats));
+router.get('/reports', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getReports));
+router.get('/weekly-reports', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(getWeeklyReports));
+router.get('/weekly-reports/:id/download', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(downloadWeeklyReport));
+router.get('/updates/:id/sync', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(syncUpdateStatus));
+router.get('/dashboard-stats', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getDashboardStats));
+router.get('/dashboard/summary', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getDashboardSummary));
+router.get('/updates', requireRole(['BUILDER', 'SUPER_ADMIN', 'CLIENT']), asyncHandler(getUpdates));
 
 // Retry Queue
-router.get('/retry-queue', asyncHandler(getRetryQueue));
-router.post('/retry-queue/:id/retry', asyncHandler(triggerRetry));
+router.get('/retry-queue', requireRole(['SUPER_ADMIN']), asyncHandler(getRetryQueue));
+router.post('/retry-queue/:id/retry', requireRole(['SUPER_ADMIN']), asyncHandler(triggerRetry));
 
 // Payments & Billing
-router.post('/payment/create-order', asyncHandler(createOrder));
-router.post('/payment/verify', asyncHandler(verifyPayment));
-router.get('/payment/history', asyncHandler(getPaymentHistory));
+router.post('/payment/create-order', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(createOrder));
+router.post('/payment/verify', requireRole(['BUILDER', 'SUPER_ADMIN']), asyncHandler(verifyPayment));
+router.get('/payment/history', requireRole(['SUPER_ADMIN']), asyncHandler(getPaymentHistory));
 
 // Trial Status
 router.get('/user/trial-status', asyncHandler(async (req, res) => {

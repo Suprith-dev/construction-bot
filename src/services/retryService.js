@@ -1,6 +1,6 @@
 const RetryQueue = require('../models/RetryQueue');
 const Update = require('../models/Update');
-const { sendReply } = require('../utils/twilioHelper');
+const { sendMessage: sendReply } = require('./whatsappService');
 const logger = require('../utils/logger');
 
 /**
@@ -35,7 +35,7 @@ async function processRetryQueue() {
       { 
         $set: { status: 'processing' } 
       },
-      { new: true, sort: { nextRetryAt: 1 } }
+      { returnDocument: 'after', sort: { nextRetryAt: 1 } }
     );
 
     if (!job) {

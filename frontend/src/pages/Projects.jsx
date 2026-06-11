@@ -4,8 +4,11 @@ import { Link } from 'react-router-dom';
 import { Card, Badge, ProgressBar, Button, EmptyState } from '../components/ui';
 import { cn } from '../lib/utils';
 import { api } from '../api/apiClient';
+import { useAuth } from '../context/AuthContext';
 
 export default function Projects() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState('active'); // 'active' or 'archived'
   const [query, setQuery] = useState('');
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,11 +27,12 @@ export default function Projects() {
 
   useEffect(() => {
     fetchProjects();
-  }, []);
+  }, [activeTab]);
 
   const fetchProjects = async () => {
     try {
-      const data = await api.get('/api/projects');
+      setLoading(true);
+      const data = await api.get(`/api/projects?status=${activeTab.toUpperCase()}`);
       if (data.success) {
         setProjects(data.projects);
       }
@@ -36,6 +40,36 @@ export default function Projects() {
       console.error("Failed to fetch projects", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRestore = async (projectId) => {
+    if (!window.confirm("Are you sure you want to restore this project to active status?")) return;
+    try {
+      const res = await api.request(`/api/projects/${projectId}/restore`, { method: 'PATCH' });
+      if (res.success) {
+        alert("Project restored successfully.");
+        fetchProjects();
+      } else {
+        alert(res.error || "Failed to restore project");
+      }
+    } catch (err) {
+      alert(err.message || "An error occurred");
+    }
+  };
+
+  const handleDelete = async (projectId) => {
+    if (!window.confirm("🚨 DANGER: Are you sure you want to PERMANENTLY delete this project?\nThis action CANNOT be undone!")) return;
+    try {
+      const res = await api.delete(`/api/projects/${projectId}`);
+      if (res.success) {
+        alert("Project permanently deleted.");
+        fetchProjects();
+      } else {
+        alert(res.error || "Failed to delete project");
+      }
+    } catch (err) {
+      alert(err.message || "An error occurred");
     }
   };
 
@@ -87,6 +121,32 @@ export default function Projects() {
 
   return (
     <div className="space-y-5">
+      {/* Tabs */}
+      <div className="flex border-b border-gray-150 gap-6">
+        <button
+          onClick={() => setActiveTab('active')}
+          className={cn(
+            'pb-3 text-sm font-semibold border-b-2 transition-colors focus:outline-none',
+            activeTab === 'active'
+              ? 'border-orange-500 text-orange-500 font-bold'
+              : 'border-transparent text-gray-400 hover:text-gray-600'
+          )}
+        >
+          Active Projects
+        </button>
+        <button
+          onClick={() => setActiveTab('archived')}
+          className={cn(
+            'pb-3 text-sm font-semibold border-b-2 transition-colors focus:outline-none',
+            activeTab === 'archived'
+              ? 'border-orange-500 text-orange-500 font-bold'
+              : 'border-transparent text-gray-400 hover:text-gray-600'
+          )}
+        >
+          Archived Projects
+        </button>
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="relative w-full sm:w-72">
@@ -120,7 +180,7 @@ export default function Projects() {
                     <MapPin className="w-3 h-3" />{project.location || 'No location set'}
                   </p>
                 </div>
-                <Badge status={project.status === 'active' ? 'In Progress' : project.status}>{project.status}</Badge>
+                <Badge status={project.status || 'ACTIVE'}>{project.status || 'ACTIVE'}</Badge>
               </div>
 
               {/* Progress */}
@@ -138,11 +198,34 @@ export default function Projects() {
                 <span className="flex items-center gap-1"><TrendingUp className="w-3.5 h-3.5" />{project.updatesCount} updates</span>
               </div>
 
-              <Link to={`/projects/${project.id}`}>
-                <Button variant="secondary" className="w-full mt-auto" size="sm">
-                  Open Project →
-                </Button>
-              </Link>
+              {activeTab === 'active' ? (
+                <Link to={`/projects/${project.id}`} className="mt-auto">
+                  <Button variant="secondary" className="w-full" size="sm">
+                    Open Project →
+                  </Button>
+                </Link>
+              ) : (
+                <div className="flex gap-2 mt-auto">
+                  <Button 
+                    variant="secondary" 
+                    onClick={() => handleRestore(project.id)} 
+                    className="flex-1"
+                    size="sm"
+                  >
+                    ♻️ Restore
+                  </Button>
+                  {user?.role?.toUpperCase() === 'SUPER_ADMIN' && (
+                    <Button 
+                      variant="danger" 
+                      onClick={() => handleDelete(project.id)} 
+                      className="flex-1"
+                      size="sm"
+                    >
+                      🗑️ Delete
+                    </Button>
+                  )}
+                </div>
+              )}
             </Card>
           ))}
         </div>

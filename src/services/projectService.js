@@ -8,7 +8,7 @@ const { DEFAULT_BUILDER_PHONE } = require('../../config/constants');
 const logger = require('../utils/logger');
 const config = require('../../config/env');
 
-const createProjectService = async (data, file) => {
+const createProjectService = async (data, file, ownerPhone) => {
   const { projectName, location, towers, floors, completionDate, description } = data;
 
   if (!projectName) {
@@ -52,19 +52,48 @@ const createProjectService = async (data, file) => {
     description,
     referenceImageUrl: publicImageUrl,
     builderPhone: config.adminPhone || DEFAULT_BUILDER_PHONE,
-    status: 'active',
+    ownerPhone: ownerPhone || config.adminPhone || DEFAULT_BUILDER_PHONE,
+    status: 'ACTIVE',
   });
 
   return project;
 };
 
-const getProjectsService = async () => {
-  const projects = await Project.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
+const getProjectsService = async (user, status = 'ACTIVE') => {
+  let query = { isDeleted: { $ne: true } };
+
+  if (status === 'ACTIVE') {
+    query.$and = [
+      {
+        $or: [
+          { status: 'ACTIVE' },
+          { status: { $exists: false } }
+        ]
+      }
+    ];
+  } else {
+    query.status = status;
+  }
+
+  if (user && user.role === 'BUILDER') {
+    if (!query.$and) query.$and = [];
+    query.$and.push({
+      $or: [
+        { projectId: user.projectId },
+        { builders: user._id },
+        { ownerPhone: user.phone },
+        { builderPhone: user.phone },
+        { ownerPhone: { $exists: false } }
+      ]
+    });
+  }
+
+  const projects = await Project.find(query).sort({ createdAt: -1 }).lean();
 
   // Fix N+1 Query Problem by using aggregation/Promise.all properly
   const projectStats = await Promise.all(projects.map(async (p) => {
     const [clientsCount, updatesCount, latestAnalysis] = await Promise.all([
-      User.countDocuments({ projectId: p.projectId, role: 'client', status: 'active', isDeleted: { $ne: true } }),
+      User.countDocuments({ projectId: p.projectId, role: { $in: ['CLIENT', 'client'] }, status: 'active', isDeleted: { $ne: true } }),
       Update.countDocuments({ projectId: p.projectId }),
       Analysis.findOne({ projectId: p.projectId }).sort({ createdAt: -1 }).lean()
     ]);
@@ -90,7 +119,7 @@ const getProjectsService = async () => {
   return projectStats;
 };
 
-const getProjectByIdService = async (projectId) => {
+const getProjectByIdService = async (projectId, user) => {
   const project = await Project.findOne({ projectId, isDeleted: { $ne: true } }).lean();
 
   if (!project) {
@@ -99,10 +128,22 @@ const getProjectByIdService = async (projectId) => {
     throw err;
   }
 
-  const [clientsCount, updatesCount, latestAnalysis] = await Promise.all([
-    User.countDocuments({ projectId, role: 'client', status: 'active', isDeleted: { $ne: true } }),
+  if (user && user.role === 'BUILDER') {
+    const isAssociated = project.projectId === user.projectId || 
+                         (project.builders && project.builders.some(bId => bId.toString() === user._id.toString()));
+    if (!isAssociated) {
+      const err = new Error('Forbidden: You do not have access to this project');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
+  const [clientsCount, updatesCount, latestAnalysis, buildersList, clientsList] = await Promise.all([
+    User.countDocuments({ projectId, role: { $in: ['CLIENT', 'client'] }, status: 'active', isDeleted: { $ne: true } }),
     Update.countDocuments({ projectId }),
-    Analysis.findOne({ projectId }).sort({ createdAt: -1 }).lean()
+    Analysis.findOne({ projectId }).sort({ createdAt: -1 }).lean(),
+    User.find({ projectId, role: { $in: ['BUILDER', 'builder'] }, isDeleted: { $ne: true } }).select('name email phone').lean(),
+    User.find({ projectId, role: { $in: ['CLIENT', 'client'] }, isDeleted: { $ne: true } }).select('name email phone').lean()
   ]);
 
   return {
@@ -116,7 +157,9 @@ const getProjectByIdService = async (projectId) => {
     expectedCompletion: project.completionDate,
     referenceImageUrl: project.referenceImageUrl,
     progress: latestAnalysis?.progress || 0,
-    stage: latestAnalysis?.stage || 'Planning'
+    stage: latestAnalysis?.stage || 'Planning',
+    builders: buildersList.map(b => ({ id: b._id, name: b.name || 'Unnamed Builder', email: b.email, phone: b.phone })),
+    clients: clientsList.map(c => ({ id: c._id, name: c.name || 'Unnamed Client', email: c.email, phone: c.phone }))
   };
 };
 

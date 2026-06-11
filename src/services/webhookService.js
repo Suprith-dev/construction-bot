@@ -7,7 +7,7 @@ const config = require('../../config/env');
 const { DEFAULT_PROJECT_ID } = require('../../config/constants');
 const Update = require('../models/Update');
 const Analysis = require('../models/Analysis');
-const { sendReply } = require('../utils/twilioHelper');
+const { sendMessage: sendReply } = require('./whatsappService');
 const { analyzeImageBuffer } = require('../services/geminiService');
 const { computeProgress } = require('../services/progressService');
 const { formatMessage } = require('../services/groqService');
@@ -115,7 +115,7 @@ async function handleClientCommand(from, text, user, project) {
   return false;
 }
 
-async function handleJoinRequest(from, targetProjectId, existingUser) {
+async function handleJoinRequest(from, targetProjectId, existingUser, profileName) {
   const project = await Project.findOne({ projectId: targetProjectId });
   if (!project) {
     await sendReply(from, `❌ Invalid code. We couldn't find a project with ID: ${targetProjectId}. Please check with your builder.`);
@@ -132,14 +132,15 @@ async function handleJoinRequest(from, targetProjectId, existingUser) {
 
   await User.findOneAndUpdate(
     { phone: from },
-    { role: 'client', projectId: targetProjectId, status: 'active', joinedAt: now, expiryDate: expiryDate },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { role: 'client', name: profileName || 'Client', projectId: targetProjectId, status: 'active', joinedAt: now, expiryDate: expiryDate },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
-  if (!project.clients.includes(from)) {
-    project.clients.push(from);
-    await project.save();
-  }
+  // Add to project's clients array atomically using $addToSet
+  await Project.updateOne(
+    { projectId: targetProjectId },
+    { $addToSet: { clients: from } }
+  );
 
   logger.info(`✅ User ${from} joined project ${targetProjectId}. Expiry: ${expiryDate.toDateString()}`);
   await sendReply(from, `✅ Welcome to *${project.projectName}*!\n\nYou will receive automated site updates for *30 days* (until ${expiryDate.toDateString()}).`);

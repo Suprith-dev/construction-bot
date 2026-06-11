@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, 
   Users, 
@@ -10,11 +10,22 @@ import {
   Loader2,
   Calendar
 } from 'lucide-react';
-import { Card, Badge, EmptyState } from '../components/ui';
+import { Card, Badge, EmptyState, Button } from '../components/ui';
 import { formatDateTime, API_BASE } from '../lib/utils';
+import { useAuth } from '../context/AuthContext';
 
 export default function ProjectDetails() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
+  const { user: originalUser } = useAuth();
+  const user = originalUser ? { ...originalUser, role: originalUser.role?.toLowerCase() } : null;
+
+  const currentUser = originalUser;
+  console.log("Current User:", currentUser);
+  if (currentUser) {
+    console.log("Role:", currentUser.role);
+  }
+
   const [project, setProject] = useState(null);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +72,82 @@ export default function ProjectDetails() {
     }
   };
 
+  const handleArchive = async () => {
+    if (!window.confirm("⚠️ Are you sure you want to archive this project?\nThis will hide it from active views and prevent new updates.")) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/projects/${projectId}/archive`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include'
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert("Project archived successfully.");
+        navigate('/projects');
+      } else {
+        alert(data.error || "Failed to archive project");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("An error occurred while archiving the project.");
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!window.confirm("Are you sure you want to restore this project to active status?")) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/projects/${projectId}/restore`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include'
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert("Project restored successfully.");
+        fetchData();
+      } else {
+        alert(data.error || "Failed to restore project");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("An error occurred while restoring the project.");
+    }
+  };
+
+  const handlePermanentDelete = async () => {
+    const confirmationText = 
+      "Delete Project Permanently?\n\n" +
+      "This action cannot be undone.\n\n" +
+      "All project data, clients, reports, analysis history, updates and delivery logs will be permanently removed.\n\n" +
+      "Type DELETE to continue.";
+    
+    const userInput = window.prompt(confirmationText);
+    if (userInput !== "DELETE") {
+      alert("Verification failed. Project was not deleted.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/projects/${projectId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include'
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert("Project permanently deleted.");
+        navigate('/projects');
+      } else {
+        alert(data.error || "Failed to delete project");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("An error occurred while deleting the project.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -93,13 +180,48 @@ export default function ProjectDetails() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge status={project?.status === 'active' ? 'delivered' : 'failed'}>
-            {project?.status?.toUpperCase()}
+          <Badge status={project?.status || 'ACTIVE'}>
+            {project?.status || 'ACTIVE'}
           </Badge>
-          <button className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-medium transition-colors shadow-sm">
-            <TrendingUp className="w-4 h-4" />
-            New Update
-          </button>
+          {(!project?.status || project?.status?.toUpperCase() === 'ACTIVE') ? (
+            <>
+              <button 
+                onClick={handleArchive}
+                className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition-colors shadow-sm"
+              >
+                📦 Archive Project
+              </button>
+              {user?.role === "super_admin" && (
+                <Button
+                  variant="destructive"
+                  onClick={handlePermanentDelete}
+                >
+                  🗑 Delete Permanently
+                </Button>
+              )}
+              <button className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-medium transition-colors shadow-sm">
+                <TrendingUp className="w-4 h-4" />
+                New Update
+              </button>
+            </>
+          ) : (
+            <>
+              <button 
+                onClick={handleRestore}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
+              >
+                ♻️ Restore
+              </button>
+              {user?.role === "super_admin" && (
+                <Button
+                  variant="destructive"
+                  onClick={handlePermanentDelete}
+                >
+                  🗑 Delete Permanently
+                </Button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -223,18 +345,41 @@ export default function ProjectDetails() {
             </div>
           </Card>
 
+          {/* Builders Card */}
+          <Card className="p-5">
+            <h3 className="font-bold text-gray-900 mb-4">Builders</h3>
+            {project.builders && project.builders.length > 0 ? (
+              <ul className="space-y-2.5">
+                {project.builders.map(b => (
+                  <li key={b.id} className="flex flex-col text-sm border-b border-gray-50 pb-2 last:border-0 last:pb-0">
+                    <span className="font-semibold text-gray-800">• {b.name}</span>
+                    <span className="text-xs text-gray-400 pl-3">{b.email || b.phone}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-gray-400 italic">No builders assigned to this project.</p>
+            )}
+          </Card>
+
+          {/* Clients Card */}
           <Card className="p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-gray-900">Active Clients</h3>
+              <h3 className="font-bold text-gray-900">Clients</h3>
               <Link to="/clients" className="text-xs text-orange-500 hover:underline">Manage All</Link>
             </div>
-            <p className="text-sm text-gray-500 mb-4">
-              {project?.clientsCount || 0} client(s) currently receiving automated updates via WhatsApp.
-            </p>
-            <button className="w-full py-2.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 border border-gray-100">
-              <Users className="w-4 h-4" />
-              Add Clients
-            </button>
+            {project.clients && project.clients.length > 0 ? (
+              <ul className="space-y-2.5">
+                {project.clients.map(c => (
+                  <li key={c.id} className="flex flex-col text-sm border-b border-gray-50 pb-2 last:border-0 last:pb-0">
+                    <span className="font-semibold text-gray-800">• {c.name}</span>
+                    <span className="text-xs text-gray-400 pl-3">{c.email || c.phone}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-gray-400 italic">No clients assigned to this project.</p>
+            )}
           </Card>
         </div>
       </div>

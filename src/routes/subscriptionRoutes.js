@@ -1,7 +1,7 @@
 const express = require('express');
 const { purchaseSubscription, getSubscriptionStatus, cancelSubscription } = require('../controllers/subscriptionController');
 const { verifyToken } = require('../middleware/authMiddleware');
-const asyncHandler = require('../utils/asyncHandler');
+const asyncHandler = require('../middleware/asyncHandler');
 
 const router = express.Router();
 

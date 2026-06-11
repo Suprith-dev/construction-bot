@@ -1,5 +1,5 @@
 const logger = require('../utils/logger');
-const { sendReply } = require('../utils/twilioHelper');
+const { sendMessage: sendReply } = require('../services/whatsappService');
 const { hasMedia } = require('../utils/imageValidator');
 const { BRAND_NAME } = require('../../config/constants');
 

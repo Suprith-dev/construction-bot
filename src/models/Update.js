@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const updateSchema = new mongoose.Schema({
-  projectId:     { type: String, required: true, index: true },
+  projectId:     { type: String, required: true },
   senderPhone:   { type: String, required: true },
   message:       { type: String, required: true },
   imageUrl:      { type: String, default: null },
@@ -13,6 +13,9 @@ const updateSchema = new mongoose.Schema({
     sid: String,
     status: { type: String, default: 'queued' }
   }],
+  deliveredCount: { type: Number, default: 0 },
+  deliveryRate:   { type: Number, default: 0 },
+  completedAt:    { type: Date, default: null },
 }, { timestamps: true });
 
 // ── Indexes ─────────────────────────────────────────────

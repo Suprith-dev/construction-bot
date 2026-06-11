@@ -36,14 +36,21 @@ const VALID_STAGES = Object.keys(STAGE_RANGES);
 
 const TIMEOUT_MS = 60000;
 
-const BRAND_NAME = 'Construction AI Assistant';
+const BRAND_NAME = 'BuildTrack';
+const PRODUCT_TAGLINE = 'AI Construction Progress Tracking';
 
-const WELCOME_MESSAGE = `Hey! This is the ${BRAND_NAME}. 
+const WELCOME_MESSAGE = `🏗️ *Welcome to BuildTrack!*
 
-*Builders:* Send a clear photo of your construction site here to analyze progress and notify your clients.
+_AI-powered construction progress tracking_
 
-*Clients:* To join a project and receive updates, please send:
-*JOIN [PROJECT_CODE]* (e.g., JOIN PROJ-001)`;
+*For Builders:*
+Send a clear site photo to analyze progress and instantly notify all your clients.
+
+*For Clients:*
+Join your project to receive automated progress updates:
+*JOIN [PROJECT_CODE]* (e.g., JOIN SKYLINE)
+
+Need help? Send *HELP*`;
 
 const FALLBACK_MESSAGE = `The ${BRAND_NAME} was unable to confidently analyze the image. Please upload a clearer structural or site photo.`;
 
@@ -53,6 +60,7 @@ module.exports = {
   VALID_STAGES,
   TIMEOUT_MS,
   BRAND_NAME,
+  PRODUCT_TAGLINE,
   WELCOME_MESSAGE,
   FALLBACK_MESSAGE,
   DEFAULT_PROJECT_ID,

@@ -1,7 +1,7 @@
 const express = require('express');
 const { login, logout, getMe, changePassword, requestOTP, verifyOTP, resetPassword } = require('../controllers/authController');
 const { verifyToken } = require('../middleware/authMiddleware');
-const asyncHandler = require('../utils/asyncHandler');
+const asyncHandler = require('../middleware/asyncHandler');
 
 const router = express.Router();
 

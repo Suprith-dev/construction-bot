@@ -4,7 +4,7 @@ const Transaction = require('../models/Transaction');
 const User = require('../models/User');
 const config = require('../../config/env');
 const logger = require('../utils/logger');
-const asyncHandler = require('../utils/asyncHandler');
+const asyncHandler = require('../middleware/asyncHandler');
 
 // Initialize Razorpay
 // Note: Fallback keys are for testing only. In production, these MUST come from config.

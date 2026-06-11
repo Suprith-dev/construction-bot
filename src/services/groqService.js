@@ -65,9 +65,17 @@ Rules:
 - Do NOT invent data
 - Return ONLY the formatted message`;
 
+  const client = getClient();
+
+  // If Groq API key is not configured, skip straight to fallback — no crash
+  if (!client) {
+    logger.warn('[Groq] API key not configured — using fallback template');
+    return buildFallbackMessage(report, projectName);
+  }
+
   try {
     logger.info('Sending to Groq for formatting...');
-    const completion = await getClient().chat.completions.create({
+    const completion = await client.chat.completions.create({
       model: 'llama-3.3-70b-versatile',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.1,
@@ -82,8 +90,8 @@ Rules:
     logger.info('Groq formatting complete');
     return formatted;
   } catch (err) {
-    logger.warn('Groq formatting failed, using fallback template:', err.message);
-    return buildFallbackMessage(report);
+    logger.warn(`[Groq] Formatting failed, using fallback template: ${err.message}`);
+    return buildFallbackMessage(report, projectName);  // ← projectName was missing before
   }
 }
 

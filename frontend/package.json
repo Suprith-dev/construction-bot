@@ -16,7 +16,11 @@
     "vite": "^8.0.10"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^6.5.0",
     "clsx": "^2.1.1",
+    "framer-motion": "^11.11.10",
     "lucide-react": "^1.14.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

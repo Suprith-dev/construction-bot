@@ -61,9 +61,7 @@ async function sendReply(to, body, mediaUrl = null) {
     }
 
     // EXTREME DEBUG LOGGING
-    console.log('\n--- [DEBUG] Twilio Payload ---');
-    console.dir(payload, { depth: null });
-    console.log('------------------------------\n');
+    logger.debug(`[Twilio] Payload: to=${formattedTo}, hasMedia=${!!mediaUrl}`);
 
     try {
       logger.info(`[Twilio] Sending WhatsApp to ${formattedTo}...`);

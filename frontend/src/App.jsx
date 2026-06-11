@@ -14,6 +14,8 @@ import RetryQueue from './pages/RetryQueue';
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
 import Builders from './pages/Builders';
+import Analytics from './pages/Analytics';
+import WeeklyReports from './pages/WeeklyReports';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
@@ -36,14 +38,18 @@ function AppRoutes() {
           <Route path="clients" element={<Clients />} />
           <Route path="upload" element={<UploadUpdate />} />
           <Route path="reports" element={<ReportsHistory />} />
+          <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'BUILDER']} />}>
+            <Route path="weekly-reports" element={<WeeklyReports />} />
+          </Route>
           <Route path="subscription" element={<SubscriptionCenter />} />
           <Route path="settings" element={<Settings />} />
           
           {/* Admin Only Route */}
-          <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+          <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
             <Route path="builders" element={<Builders />} />
             <Route path="health" element={<HealthMonitor />} />
             <Route path="retry-queue" element={<RetryQueue />} />
+            <Route path="analytics" element={<Analytics />} />
           </Route>
         </Route>
       </Route>

@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, FolderOpen, Users, Upload, FileText, Settings, Building2, LogOut, X, ShieldAlert, CreditCard, HeartPulse, List
+  LayoutDashboard, FolderOpen, Users, Upload, FileText, FileSpreadsheet, Settings, Building2, LogOut, X, ShieldAlert, CreditCard, HeartPulse, List, Shield, BarChart3
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '../../lib/utils';
@@ -7,11 +7,14 @@ import { useAuth } from '../../context/AuthContext';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/builders', label: 'Builders', icon: Shield },
   { to: '/projects', label: 'Projects', icon: FolderOpen },
   { to: '/clients', label: 'Clients', icon: Users },
   { to: '/upload', label: 'Upload Update', icon: Upload },
   { to: '/reports', label: 'Reports History', icon: FileText },
-  { to: '/subscription', label: 'Subscription Center', icon: CreditCard },
+  { to: '/weekly-reports', label: 'Weekly Reports', icon: FileSpreadsheet },
+  { to: '/subscription', label: 'Subscriptions', icon: CreditCard },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -51,7 +54,22 @@ export default function Sidebar({ open, onClose, onLogout }) {
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
+          {navItems.filter(item => {
+            const role = (user?.role || '').toUpperCase();
+            if (item.to === '/weekly-reports') {
+              return role === 'SUPER_ADMIN' || role === 'BUILDER';
+            }
+            if (role === 'CLIENT') {
+              return item.to === '/' || item.to === '/settings';
+            }
+            if (role === 'SUPER_ADMIN') {
+              return item.to !== '/upload';
+            }
+            if (role === 'BUILDER') {
+              return item.to !== '/builders' && item.to !== '/analytics';
+            }
+            return true;
+          }).map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -75,7 +93,7 @@ export default function Sidebar({ open, onClose, onLogout }) {
             </NavLink>
           ))}
 
-          {user?.role === 'super_admin' && (
+          {(user?.role || '').toUpperCase() === 'SUPER_ADMIN' && (
             <div className="mt-4 pt-4 border-t border-gray-100">
               <p className="px-4 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">DevOps</p>
               <NavLink

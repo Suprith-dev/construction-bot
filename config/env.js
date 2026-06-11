@@ -8,6 +8,7 @@ const config = {
   env,
   port: process.env.PORT || 3000,
   publicUrl: process.env.PUBLIC_URL,
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   adminPhone: process.env.ADMIN_PHONE, // Can be undefined, defaults to DEFAULT_BUILDER_PHONE in constants
   db: {
     uri: process.env.MONGODB_URI,
@@ -69,5 +70,15 @@ if (!config.jwt.secret) {
   logger.warn('⚠️ JWT_SECRET not found in .env! Using insecure fallback. DO NOT DO THIS IN PRODUCTION.');
   config.jwt.secret = 'development_fallback_secret_do_not_use';
 }
+
+const warnIfMissing = (key, value) => {
+  if (!value) logger.warn(`⚠️ [Config] ${key} is not set — some features will not work`);
+};
+
+warnIfMissing('TWILIO_ACCOUNT_SID', config.twilio.accountSid);
+warnIfMissing('TWILIO_AUTH_TOKEN', config.twilio.authToken);
+warnIfMissing('TWILIO_WHATSAPP_NUMBER', config.twilio.phoneNumber);
+warnIfMissing('GEMINI_API_KEY', config.gemini.apiKey);
+warnIfMissing('RAZORPAY_KEY_ID', config.razorpayKeyId);
 
 module.exports = config;

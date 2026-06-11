@@ -47,6 +47,15 @@ async function handleUploadUpdate(req, res) {
       return res.status(404).json({ success: false, error: `Project "${projectId}" not found.` });
     }
 
+    // Verify user has access to this project if they are a builder
+    if (req.user && req.user.role === 'BUILDER') {
+      const isAssociated = project.projectId === req.user.projectId || 
+                           (project.builders && project.builders.some(bId => bId.toString() === req.user._id.toString()));
+      if (!isAssociated) {
+        return res.status(403).json({ success: false, error: 'Forbidden: You do not have access to this project.' });
+      }
+    }
+
     const projectName = project.projectName;
     const imageBuffer = fs.readFileSync(req.file.path);
     const mimeType = req.file.mimetype || 'image/jpeg';
@@ -56,22 +65,30 @@ async function handleUploadUpdate(req, res) {
 
     // ── 4. Build public URL for image ───────────────────────
     let publicImageUrl = null;
-    
-    // Auto-detect public URL from request headers (ngrok, etc.)
-    const autoBaseUrl = `${req.protocol}://${req.get('host')}`;
+
+    // Priority 1: Use PUBLIC_URL from .env (e.g. your ngrok URL set in .env)
+    // Priority 2: Use x-forwarded headers (set by ngrok/reverse proxy)
+    // Priority 3: Fall back to req.protocol + host (only works if publicly accessible)
+    const forwardedProto = req.headers['x-forwarded-proto'];
+    const forwardedHost = req.headers['x-forwarded-host'];
+    const autoBaseUrl = forwardedProto && forwardedHost
+      ? `${forwardedProto}://${forwardedHost}`
+      : `${req.protocol}://${req.get('host')}`;
+
     const publicBase = config.publicUrl || autoBaseUrl;
-    
+
     if (publicBase && req.file) {
       const filename = path.basename(req.file.path);
-      // Ensure we don't have double slashes and add ngrok bypass if needed
       const baseUrl = publicBase.replace(/\/$/, '');
       publicImageUrl = `${baseUrl}/public/uploads/${filename}`;
-      
-      // If using ngrok, we MUST append this query param to bypass the landing page for Twilio
-      if (publicImageUrl.includes('ngrok-free.app')) {
+
+      // Bypass ngrok browser warning page for Twilio media fetching
+      if (publicImageUrl.includes('ngrok-free.app') || publicImageUrl.includes('ngrok.io')) {
         publicImageUrl += '?ngrok-skip-browser-warning=1';
       }
     }
+
+    logger.info(`[API] Image public URL: ${publicImageUrl || 'none (image will not be attached)'}`);
 
     // ── 5. Duplicate Detection ────────────────────────────
     const Analysis = require('../models/Analysis');
@@ -122,7 +139,10 @@ async function handleUploadUpdate(req, res) {
         imageHash,
         stage: reportData.stage,
         progress: reportData.progress,
-        report: reportMessage
+        report: reportMessage,
+        status: 'completed',
+        reportSent: true,
+        reportSentAt: new Date()
       });
       logger.info(`[API] New analysis stored.`);
     }
@@ -136,7 +156,7 @@ async function handleUploadUpdate(req, res) {
       success: true,
       projectId,
       projectName,
-      message: "Image analyzed successfully.",
+      message: "Image analyzed successfully. Broadcast queued.",
       status: "completed",
       isDuplicate,
       stage: reportData.stage || "Analysis Pending",
@@ -144,8 +164,9 @@ async function handleUploadUpdate(req, res) {
       report: reportMessage,
       summary: reportData.description || "No summary available",
       totalClients: broadcastResult.totalClients || 0,
-      sent: broadcastResult.sentCount || 0,
-      failed: broadcastResult.failedCount || 0,
+      sent: broadcastResult.totalClients || 0,   // All active clients are queued to receive it
+      failed: 0,
+      broadcastStatus: "queued",  // tells frontend it's async
       imageUrl: publicImageUrl
     });
 
